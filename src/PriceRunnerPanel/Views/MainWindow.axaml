@@ -104,7 +104,7 @@
                       <TextBlock Text="{Binding Store}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </Button>
                     <TextBlock Grid.Column="1" Classes="price" FontSize="14" Text="{Binding PriceText}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="secondary" Text="{Binding DetailText}" />
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="secondary" Text="{Binding DetailText}" IsVisible="{Binding HasDetail}" />
                     <WrapPanel Grid.Row="2" Grid.ColumnSpan="2" ItemSpacing="4" LineSpacing="4">
                       <Border Classes="chip" IsVisible="{Binding HasHome}" ToolTip.Tip="Delivered to your door">
                         <TextBlock Text="HOME" />
