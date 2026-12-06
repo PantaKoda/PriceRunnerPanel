@@ -2,6 +2,11 @@
 
 What changed in each PriceRunner Panel release. The section for a version becomes its GitHub release notes, which the app shows in its update window, so write for people using the app.
 
+## [0.4.12] - 2026-12-06
+
+### Added
+- **See every store and how it delivers:** click *STORES* on a search result or deal to list every store selling it, cheapest first, with its price, shipping cost and delivery time. Each store shows how it can get the item to you: *HOME*, *PICKUP POINT*, *PARCEL BOX* or *IN STORE*. Click a filter such as *Parcel box* to list only the stores that offer it, and click a store's name to go to its offer. PriceRunner doesn't name the carrier, so a parcel box may be Instabox, Budbee or a PostNord box.
+
 ## [0.4.11] - 2026-11-04
 
 ### Added
