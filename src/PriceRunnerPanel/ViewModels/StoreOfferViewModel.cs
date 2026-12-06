@@ -38,6 +38,8 @@ public sealed partial class StoreOfferViewModel(StoreOffer offer, Action<string>
         }
     }
 
+    public bool HasDetail => DetailText.Length > 0;
+
     public bool HasHome => Offer.Delivery.HasFlag(DeliveryOptions.Home);
 
     public bool HasServicePoint => Offer.Delivery.HasFlag(DeliveryOptions.ServicePoint);
