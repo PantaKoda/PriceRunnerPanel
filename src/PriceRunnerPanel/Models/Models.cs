@@ -46,6 +46,32 @@ public sealed record SearchFilter(int? Category, IReadOnlyCollection<int> Mercha
 /// <summary>A product search's listings, and what they can be filtered by. Its choices come without counts.</summary>
 public sealed record SearchPage(IReadOnlyList<SearchHit> Hits, DealFacets Facets);
 
+/// <summary>
+/// How a store can get an offer to you, as PriceRunner groups it. PriceRunner names no carrier: a parcel box may be
+/// Instabox, Budbee or a PostNord box.
+/// </summary>
+[Flags]
+public enum DeliveryOptions
+{
+    None = 0,
+    Home = 1,
+    ServicePoint = 2,
+    ParcelBox = 4,
+    StorePickup = 8,
+}
+
+/// <summary>One store's offer for a product, with what delivery costs and how it can reach you.</summary>
+public sealed record StoreOffer(
+    string Store,
+    decimal Price,
+    string Currency,
+    string? Url,
+    string? StockStatus,
+    decimal? ShippingCost,
+    int? MinDays,
+    int? MaxDays,
+    DeliveryOptions Delivery);
+
 /// <summary>The current offers for one product: what it costs right now and where.</summary>
 public sealed record PriceSnapshot(
     decimal? LowestInStock,

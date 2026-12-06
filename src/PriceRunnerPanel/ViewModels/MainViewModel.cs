@@ -224,6 +224,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Deals.Dispose();
     }
 
+    internal PriceRunnerClient Client => _client;
+
     public void OpenUrl(string url)
     {
         // Only plain https links reach the browser: no other schemes, no "user@host" disguises.
