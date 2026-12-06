@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -137,4 +139,109 @@ public sealed partial class SearchResultViewModel : ObservableObject
 
     [RelayCommand]
     private void Open() => _owner.OpenUrl(PriceRunnerClient.ProductPageUrl(Hit.Url));
+
+    // The store list: fetched only when first opened, kept while this row lives.
+    private List<StoreOfferViewModel>? _allStores;
+
+    public ObservableCollection<StoreOfferViewModel> Stores { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StoresLabel))]
+    public partial bool IsStoresOpen { get; set; }
+
+    public string StoresLabel => IsStoresOpen ? "STORES ▴" : "STORES ▾";
+
+    [ObservableProperty]
+    public partial bool IsLoadingStores { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStoresStatus))]
+    public partial string StoresStatus { get; set; } = "";
+
+    public bool HasStoresStatus => StoresStatus.Length > 0;
+
+    public bool HasStores => _allStores is { Count: > 0 };
+
+    // Delivery filters: with any ticked, only stores offering at least one of them are listed.
+    [ObservableProperty]
+    public partial bool WantHome { get; set; }
+
+    [ObservableProperty]
+    public partial bool WantServicePoint { get; set; }
+
+    [ObservableProperty]
+    public partial bool WantParcelBox { get; set; }
+
+    [ObservableProperty]
+    public partial bool WantStorePickup { get; set; }
+
+    partial void OnWantHomeChanged(bool value) => ShowStores();
+
+    partial void OnWantServicePointChanged(bool value) => ShowStores();
+
+    partial void OnWantParcelBoxChanged(bool value) => ShowStores();
+
+    partial void OnWantStorePickupChanged(bool value) => ShowStores();
+
+    public string HomeFilterText => $"Home {CountWith(DeliveryOptions.Home)}";
+
+    public string ServicePointFilterText => $"Pickup point {CountWith(DeliveryOptions.ServicePoint)}";
+
+    public string ParcelBoxFilterText => $"Parcel box {CountWith(DeliveryOptions.ParcelBox)}";
+
+    public string StorePickupFilterText => $"In store {CountWith(DeliveryOptions.StorePickup)}";
+
+    private int CountWith(DeliveryOptions option) => _allStores?.Count(s => s.Offer.Delivery.HasFlag(option)) ?? 0;
+
+    [RelayCommand]
+    private async Task ToggleStoresAsync()
+    {
+        IsStoresOpen = !IsStoresOpen;
+        if (!IsStoresOpen || _allStores is not null || IsLoadingStores)
+        {
+            return;
+        }
+
+        IsLoadingStores = true;
+        StoresStatus = "Loading stores…";
+        try
+        {
+            var offers = await _owner.Client.GetStoreOffersAsync(Hit.Id, CancellationToken.None);
+            _allStores = [.. offers.Select(o => new StoreOfferViewModel(o, _owner.OpenUrl))];
+            foreach (var name in new[] { nameof(HasStores), nameof(HomeFilterText), nameof(ServicePointFilterText), nameof(ParcelBoxFilterText), nameof(StorePickupFilterText) })
+            {
+                OnPropertyChanged(name);
+            }
+
+            ShowStores();
+        }
+        catch (Exception ex) when (ex is PriceRunnerException or HttpRequestException or TaskCanceledException or JsonException)
+        {
+            StoresStatus = ex is TaskCanceledException ? "PriceRunner took too long. Close and open to try again." : $"{ex.Message}. Close and open to try again.";
+        }
+        finally
+        {
+            IsLoadingStores = false;
+        }
+    }
+
+    private void ShowStores()
+    {
+        if (_allStores is null)
+        {
+            return;
+        }
+
+        var wanted = (WantHome ? DeliveryOptions.Home : 0) | (WantServicePoint ? DeliveryOptions.ServicePoint : 0)
+            | (WantParcelBox ? DeliveryOptions.ParcelBox : 0) | (WantStorePickup ? DeliveryOptions.StorePickup : 0);
+        Stores.Clear();
+        foreach (var store in _allStores.Where(s => wanted == DeliveryOptions.None || (s.Offer.Delivery & wanted) != 0))
+        {
+            Stores.Add(store);
+        }
+
+        StoresStatus = _allStores.Count == 0 ? "No Swedish store lists it new right now"
+            : Stores.Count == 0 ? "No store offers that delivery"
+            : wanted == DeliveryOptions.None ? "" : $"{Stores.Count} of {_allStores.Count} stores";
+    }
 }

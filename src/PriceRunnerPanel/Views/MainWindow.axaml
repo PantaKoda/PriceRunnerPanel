@@ -25,6 +25,7 @@
     <!-- A product in the search results and on the Black Friday tab. -->
     <DataTemplate x:DataType="vm:SearchResultViewModel">
       <Border Classes="card">
+        <StackPanel>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
           <Border Classes="thumb">
             <Image Source="{Binding Image}" Stretch="Uniform" Margin="4" />
@@ -65,8 +66,68 @@
                 <TextBlock Text="{Binding PinLabel}" />
               </StackPanel>
             </Button>
+            <Button Classes="pin" Classes.pinned="{Binding IsStoresOpen}" Command="{Binding ToggleStoresCommand}"
+                    ToolTip.Tip="Every store's price, shipping and delivery methods" AutomationProperties.Name="Stores">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource IconStore}" Width="11" Height="11" />
+                <TextBlock Text="{Binding StoresLabel}" />
+              </StackPanel>
+            </Button>
           </StackPanel>
         </Grid>
+
+        <!-- The stores selling it, cheapest first, with how each can deliver. -->
+        <StackPanel Spacing="6" Margin="0,10,0,0" IsVisible="{Binding IsStoresOpen}">
+          <ProgressBar Classes="scan" IsVisible="{Binding IsLoadingStores}" />
+          <WrapPanel ItemSpacing="4" LineSpacing="4" IsVisible="{Binding HasStores}">
+            <ToggleButton Classes="refine" IsChecked="{Binding WantHome}" ToolTip.Tip="Stores that deliver to your door">
+              <TextBlock Text="{Binding HomeFilterText}" />
+            </ToggleButton>
+            <ToggleButton Classes="refine" IsChecked="{Binding WantServicePoint}" ToolTip.Tip="Stores that send to a pickup point (ombud)">
+              <TextBlock Text="{Binding ServicePointFilterText}" />
+            </ToggleButton>
+            <ToggleButton Classes="refine" IsChecked="{Binding WantParcelBox}"
+                          ToolTip.Tip="Stores that send to a parcel locker, such as Instabox, Budbee or a PostNord box. PriceRunner doesn't say which.">
+              <TextBlock Text="{Binding ParcelBoxFilterText}" />
+            </ToggleButton>
+            <ToggleButton Classes="refine" IsChecked="{Binding WantStorePickup}" ToolTip.Tip="Stores where you can pick it up in a shop">
+              <TextBlock Text="{Binding StorePickupFilterText}" />
+            </ToggleButton>
+          </WrapPanel>
+          <TextBlock Classes="secondary" Text="{Binding StoresStatus}" IsVisible="{Binding HasStoresStatus}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Stores}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StoreOfferViewModel">
+                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardBorderBrush}" Padding="0,6">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="3">
+                    <Button Classes="link" Command="{Binding OpenCommand}" ToolTip.Tip="Go to this store's offer">
+                      <TextBlock Text="{Binding Store}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    </Button>
+                    <TextBlock Grid.Column="1" Classes="price" FontSize="14" Text="{Binding PriceText}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="secondary" Text="{Binding DetailText}" />
+                    <WrapPanel Grid.Row="2" Grid.ColumnSpan="2" ItemSpacing="4" LineSpacing="4">
+                      <Border Classes="chip" IsVisible="{Binding HasHome}" ToolTip.Tip="Delivered to your door">
+                        <TextBlock Text="HOME" />
+                      </Border>
+                      <Border Classes="chip" IsVisible="{Binding HasServicePoint}" ToolTip.Tip="Sent to a pickup point (ombud)">
+                        <TextBlock Text="PICKUP POINT" />
+                      </Border>
+                      <Border Classes="chip down" IsVisible="{Binding HasParcelBox}"
+                              ToolTip.Tip="Sent to a parcel locker, such as Instabox, Budbee or a PostNord box. PriceRunner doesn't say which.">
+                        <TextBlock Text="PARCEL BOX" />
+                      </Border>
+                      <Border Classes="chip" IsVisible="{Binding HasStorePickup}" ToolTip.Tip="Pick it up in one of the store's shops">
+                        <TextBlock Text="IN STORE" />
+                      </Border>
+                      <TextBlock Classes="secondary" Text="No delivery details on PriceRunner" IsVisible="{Binding HasNoDeliveryInfo}" />
+                    </WrapPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        </StackPanel>
       </Border>
     </DataTemplate>
 

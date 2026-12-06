@@ -146,6 +146,84 @@ public sealed class PriceRunnerClient : IDisposable
         return best.ToDictionary(s => s.Key, s => s.Value.Price);
     }
 
+    private static readonly (string Filter, DeliveryOptions Option)[] DeliveryFilters =
+    [
+        ("HOME_DELIVERY", DeliveryOptions.Home),
+        ("SERVICE_POINT", DeliveryOptions.ServicePoint),
+        ("STORAGE_BOX", DeliveryOptions.ParcelBox),
+        ("STORE_PICKUP", DeliveryOptions.StorePickup),
+    ];
+
+    /// <summary>
+    /// Every store's offer for a product (new, Swedish stores), cheapest first, with how each can be delivered.
+    /// PriceRunner puts the delivery methods on no offer, only in a filter that takes any of its values, so this asks
+    /// once for all offers and once per method, five requests side by side.
+    /// </summary>
+    public async Task<IReadOnlyList<StoreOffer>> GetStoreOffersAsync(string productId, CancellationToken cancellationToken)
+    {
+        var url = OffersUrl(productId);
+        var all = GetJsonAsync(url, cancellationToken);
+        var byMethod = DeliveryFilters.Select(f => GetJsonAsync($"{url}&af_DELIVERY_OPTION={f.Filter}", cancellationToken)).ToArray();
+        try
+        {
+            await Task.WhenAll([all, .. byMethod]).ConfigureAwait(false);
+        }
+        catch
+        {
+            foreach (var task in byMethod.Append(all).Where(t => t.IsCompletedSuccessfully))
+            {
+                task.Result.Dispose();
+            }
+
+            throw;
+        }
+
+        using var document = all.Result;
+        var delivery = new Dictionary<string, DeliveryOptions>();
+        for (var i = 0; i < byMethod.Length; i++)
+        {
+            using var filtered = byMethod[i].Result;
+            foreach (var offer in Offers(filtered.RootElement))
+            {
+                if (Str(offer, "id") is { } id)
+                {
+                    delivery[id] = delivery.GetValueOrDefault(id) | DeliveryFilters[i].Option;
+                }
+            }
+        }
+
+        var root = document.RootElement;
+        var merchants = Obj(root, "merchants");
+        var result = new List<StoreOffer>();
+        foreach (var offer in Offers(root))
+        {
+            if (OfferPrice(offer) is not { } price)
+            {
+                continue;
+            }
+
+            var store = Str(offer, "merchantId") is { } merchantId ? Str(Obj(merchants, merchantId), "name") ?? merchantId : "?";
+            var time = Obj(offer, "deliveryTime");
+            var minDays = Dec(time, "minDays");
+            var maxDays = Dec(time, "maxDays");
+            result.Add(new StoreOffer(
+                store,
+                price.Amount,
+                price.Currency,
+                Str(offer, "url"),
+                Str(offer, "stockStatus"),
+                Money(offer, "shippingCost")?.Amount,
+                minDays is { } min ? (int)min : null,
+                maxDays is { } max ? (int)max : null,
+                Str(offer, "id") is { } offerId ? delivery.GetValueOrDefault(offerId) : DeliveryOptions.None));
+        }
+
+        return [.. result.OrderBy(o => o.Price)];
+    }
+
+    private static IEnumerable<JsonElement> Offers(JsonElement root) =>
+        root.TryGetProperty("offers", out var offers) && offers.ValueKind == JsonValueKind.Array ? offers.EnumerateArray() : [];
+
     /// <summary>
     /// A product's current price from new offers. A refurbished listing has none, so that takes a second request for
     /// its used and refurbished offers.
